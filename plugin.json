@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "id": "repo-orbit",
+  "name": "@name",
+  "icon": "folder",
+  "description": "@description",
+  "keywords": "repo orbit git workspace repositories worktree branch status diff commit radar 仓库 星轨 分支 提交 工作树",
+  "kind": "third-party",
+  "trust": "full",
+  "version": "0.1.0",
+  "min_ihub": "0.1.0",
+  "license": "MIT",
+  "enable": {
+    "default": true
+  },
+  "faces": {
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/api/repo-orbit/snapshot",
+        "handler": "_route_snapshot",
+        "params": [
+          {
+            "name": "refresh",
+            "type": "int",
+            "required": false,
+            "default": 0,
+            "help": "@param.refresh"
+          }
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/api/repo-orbit/inspect",
+        "handler": "_route_inspect",
+        "params": [
+          {
+            "name": "repo",
+            "type": "str",
+            "required": true,
+            "help": "@param.repo"
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/repo-orbit/action",
+        "handler": "_route_action"
+      },
+      {
+        "method": "GET",
+        "path": "/api/repo-orbit/roots",
+        "handler": "_route_roots_get",
+        "params": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/repo-orbit/roots",
+        "handler": "_route_roots_save"
+      },
+      {
+        "method": "GET",
+        "path": "/api/repo-orbit/assets/{name}",
+        "handler": "_route_asset",
+        "params": []
+      }
+    ],
+    "mcp": [
+      {
+        "name": "repo_orbit_status",
+        "description": "@mcp.status",
+        "handler": "mcp_status",
+        "params": [
+          {
+            "name": "refresh",
+            "type": "int",
+            "required": false,
+            "default": 0,
+            "help": "@param.refresh"
+          }
+        ]
+      },
+      {
+        "name": "repo_orbit_dirty",
+        "description": "@mcp.dirty",
+        "handler": "mcp_dirty",
+        "params": []
+      }
+    ],
+    "cli": {
+      "command": "repo-orbit",
+      "help": "@cli.help",
+      "subcommands": [
+        {
+          "name": "status",
+          "implicit": true,
+          "help": "@cli.status",
+          "handler": "_cli_status",
+          "params": []
+        },
+        {
+          "name": "dirty",
+          "help": "@cli.dirty",
+          "handler": "_cli_dirty",
+          "params": []
+        },
+        {
+          "name": "fetch",
+          "help": "@cli.fetch",
+          "handler": "_cli_fetch",
+          "params": []
+        }
+      ]
+    }
+  },
+  "presentation": {
+    "launcher": true,
+    "panel": "panel/index.html"
+  }
+}

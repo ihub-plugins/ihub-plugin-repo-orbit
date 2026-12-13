@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Repo Orbit</title>
+  <link rel="stylesheet" href="/api/repo-orbit/assets/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3" />
+            <circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3" opacity="0.7" />
+            <circle cx="18.2" cy="6.2" r="1.8" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title" id="tTitle">Repo Orbit</div>
+          <div class="brand-sub" id="tSubtitle">Git Workspace Radar</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="pills" id="filterPills" role="tablist">
+          <button class="pill-btn active" data-filter="all"><span data-i18n="filter.all">All</span><span class="pill-count" id="cAll">0</span></button>
+          <button class="pill-btn" data-filter="dirty"><span data-i18n="filter.dirty">Dirty</span><span class="pill-count" id="cDirty">0</span></button>
+          <button class="pill-btn" data-filter="unsynced"><span data-i18n="filter.unsynced">Unsynced</span><span class="pill-count" id="cUnsynced">0</span></button>
+          <button class="pill-btn" data-filter="worktrees"><span data-i18n="filter.worktrees">Worktrees</span><span class="pill-count" id="cWt">0</span></button>
+          <button class="pill-btn" data-filter="clean"><span data-i18n="filter.clean">Clean</span><span class="pill-count" id="cClean">0</span></button>
+        </div>
+
+        <div class="search-wrap">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <input class="search-input" id="searchInput" type="search" placeholder="Filter repo or branch..." />
+        </div>
+
+        <div class="pills" id="viewSwitch">
+          <button class="pill-btn active" data-view="orbit" data-i18n="view.orbit">Orbit</button>
+          <button class="pill-btn" data-view="matrix" data-i18n="view.matrix">Matrix</button>
+        </div>
+
+        <button class="btn btn-primary" id="btnFetchAll">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 0 1-15.5 6.36M3 12a9 9 0 0 1 15.5-6.36" />
+            <path d="M18 3v4h-4M6 21v-4h4" />
+          </svg>
+          <span data-i18n="action.fetchAll">Fetch All</span>
+        </button>
+
+        <button class="btn btn-icon" id="btnRefresh" title="Refresh">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+
+        <button class="btn btn-icon" id="btnRoots" title="Manage Roots">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="kpi-strip">
+      <div class="kpi-card">
+        <div class="kpi-head"><span data-i18n="kpi.repos">Repositories</span><span id="kRootsCount">0 roots</span></div>
+        <div class="kpi-val-row">
+          <span class="kpi-val accent" id="kTotal">0</span>
+          <span class="kpi-sub" id="kRingsSub"></span>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-head"><span data-i18n="kpi.dirty">Uncommitted</span><span id="kStashSub"></span></div>
+        <div class="kpi-val-row">
+          <span class="kpi-val" id="kDirty">0</span>
+          <span class="kpi-sub" id="kConflictSub"></span>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-head"><span data-i18n="kpi.sync">Sync Queue</span><span data-i18n="kpi.aheadBehind">Ahead / Behind</span></div>
+        <div class="kpi-val-row">
+          <span class="kpi-val sync" id="kSync">↑0 ↓0</span>
+          <span class="kpi-sub" id="kUnsyncedSub"></span>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-head"><span data-i18n="kpi.pulse">14d Commit Pulse</span><span id="kWtSub">0 worktrees</span></div>
+        <div class="kpi-val-row">
+          <span class="kpi-val" id="kCommits">0</span>
+          <div class="pulse-bars" id="kPulseBars"></div>
+        </div>
+      </div>
+    </section>
+
+    <main class="stage">
+      <div class="orbit-wrap" id="orbitWrap">
+        <canvas id="orbitCanvas"></canvas>
+        <div class="orbit-legend" id="orbitLegend">
+          <span class="leg-item"><span class="leg-dot" style="background:var(--conflict)"></span><span data-i18n="health.conflict">Conflict</span></span>
+          <span class="leg-item"><span class="leg-dot" style="background:var(--dirty)"></span><span data-i18n="health.dirty">Dirty</span></span>
+          <span class="leg-item"><span class="leg-dot" style="background:var(--unsynced)"></span><span data-i18n="health.unsynced">Unsynced</span></span>
+          <span class="leg-item"><span class="leg-dot" style="background:var(--clean)"></span><span data-i18n="health.clean">Clean</span></span>
+          <span class="leg-item"><span class="leg-dot" style="background:var(--dormant)"></span><span data-i18n="health.dormant">Dormant</span></span>
+        </div>
+        <div class="orbit-hint" id="orbitHint" data-i18n="orbit.hint">Inner ring = active &lt;24h · Moons = worktrees · Click to inspect</div>
+      </div>
+
+      <div class="matrix-wrap hidden" id="matrixWrap">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th data-i18n="col.repo">Repository</th>
+              <th data-i18n="col.branch">Branch</th>
+              <th data-i18n="col.status">Working Tree</th>
+              <th data-i18n="col.pulse">14d Pulse</th>
+              <th data-i18n="col.commit">Latest Commit</th>
+              <th data-i18n="col.actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="matrixBody"></tbody>
+        </table>
+      </div>
+
+      <div class="empty-state hidden" id="emptyState">
+        <div id="emptyTitle" style="font-size:14px;font-weight:600;color:var(--text)">No repositories found</div>
+        <div id="emptySub" style="font-size:12px">Configure scan roots to map your local Git workspaces.</div>
+        <button class="btn btn-primary" id="btnEmptyRoots" data-i18n="action.manageRoots">Configure Scan Roots</button>
+      </div>
+    </main>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-title-row">
+        <div class="drawer-title">
+          <span class="health-dot" id="dDot"></span>
+          <span id="dName">Repo</span>
+          <span class="branch-pill" id="dBranch">main</span>
+        </div>
+        <button class="btn btn-icon" id="btnCloseDrawer" aria-label="Close">✕</button>
+      </div>
+      <div class="drawer-path" id="dPath"></div>
+      <div class="drawer-actions" id="dActions"></div>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <div class="modal-backdrop" id="rootsModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title" data-i18n="roots.title">Scan Roots</div>
+        <button class="btn btn-icon" id="btnCloseRoots">✕</button>
+      </div>
+      <div style="font-size:12px;color:var(--text-muted)" data-i18n="roots.desc">
+        One absolute directory path per line. Satellite Git worktrees are automatically folded under their parent repository.
+      </div>
+      <textarea class="textarea" id="rootsInput" spellcheck="false"></textarea>
+      <div class="modal-row">
+        <label for="depthSelect" data-i18n="roots.depth">Max scan depth</label>
+        <select id="depthSelect" class="btn" style="padding:0 10px">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3" selected>3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </select>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" id="btnCancelRoots" data-i18n="action.cancel">Cancel</button>
+        <button class="btn btn-primary" id="btnSaveRoots" data-i18n="action.save">Save & Rescan</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/api/repo-orbit/assets/orbit.js"></script>
+  <script src="/api/repo-orbit/assets/app.js"></script>
+</body>
+</html>
