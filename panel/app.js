@@ -32,11 +32,20 @@
       'col.pulse': '14d Pulse',
       'col.commit': 'Latest Commit',
       'col.actions': 'Actions',
-      'roots.title': 'Scan Roots',
-      'roots.desc': 'One absolute directory path per line. Satellite Git worktrees are automatically folded under their parent repository.',
+      'roots.title': 'Scan Roots & SSH',
+      'roots.desc': 'Local roots: one absolute directory path per line. Satellite Git worktrees are automatically folded under their parent repository.',
       'roots.depth': 'Max scan depth',
-      searchPlaceholder: 'Filter repo or branch…',
+      'ssh.title': 'SSH Projects (via local ssh)',
+      'ssh.desc': 'Use a host alias from ~/.ssh/config or user@host. Repos are scanned and operated through your local ssh command (keys and agent reused, password prompts disabled).',
+      'ssh.hostPlaceholder': 'host (e.g. helix)',
+      'ssh.rootPlaceholder': 'remote root (e.g. /home/me/Projects)',
+      'ssh.depth': 'Depth',
+      'ssh.add': 'Add SSH project',
+      'ssh.remove': 'Remove',
+      'ssh.errorsTitle': 'SSH hosts that failed in the last scan:',
+      searchPlaceholder: 'Filter repo, host or branch…',
       rings: ['<24h', '1–7d', '7–30d', '30d+'],
+      sourcesCount: (r, s, err) => `${r} root${r === 1 ? '' : 's'}${s ? ` · ${s} SSH` : ''}${err ? ` · ${err} SSH failed` : ''}`,
       rootsCount: (n) => `${n} root${n === 1 ? '' : 's'}`,
       worktreesCount: (n) => `${n} worktree${n === 1 ? '' : 's'}`,
       stashesCount: (n) => (n > 0 ? `${n} stash` : '0 stash'),
@@ -64,7 +73,7 @@
       toastActionErr: (msg) => `Action failed: ${msg}`,
       toastRootsSaved: 'Scan roots saved & rescanned',
       emptyTitle: 'No matching repositories',
-      emptySub: 'Try clearing filters or adding a project directory in Scan Roots.',
+      emptySub: 'Try clearing filters, or add a local root / SSH project in Scan Roots & SSH.',
       justNow: 'just now',
       mAgo: (n) => `${n}m ago`,
       hAgo: (n) => `${n}h ago`,
@@ -72,7 +81,7 @@
     },
     'zh-CN': {
       title: 'Repo Orbit · 仓库星轨',
-      subtitle: '本地 Git 工作区星轨雷达',
+      subtitle: 'Git 工作区星轨雷达',
       'filter.all': '全部',
       'filter.dirty': '未提交',
       'filter.unsynced': '待同步',
@@ -84,7 +93,7 @@
       'action.manageRoots': '配置扫描目录',
       'action.cancel': '取消',
       'action.save': '保存并重扫',
-      'kpi.repos': '本地仓库',
+      'kpi.repos': '仓库',
       'kpi.dirty': '未提交仓库',
       'kpi.sync': '待同步提交',
       'kpi.aheadBehind': '领先 / 落后',
@@ -101,11 +110,20 @@
       'col.pulse': '14天脉冲',
       'col.commit': '最近提交',
       'col.actions': '快捷操作',
-      'roots.title': '配置扫描根目录',
-      'roots.desc': '每行一个绝对路径。Git worktree 会自动折叠归属到主仓库下，不会重复刷屏。',
+      'roots.title': '扫描目录与 SSH 项目',
+      'roots.desc': '本机扫描目录：每行一个绝对路径。Git worktree 会自动折叠归属到主仓库下，不会重复刷屏。',
       'roots.depth': '最大扫描深度',
-      searchPlaceholder: '搜索仓库名或分支…',
+      'ssh.title': 'SSH 远程项目（通过本机 ssh）',
+      'ssh.desc': '填写 ~/.ssh/config 中的主机别名或 user@host；插件通过本机 ssh 命令扫描与操作远程仓库（复用密钥与 agent，不弹密码输入）。',
+      'ssh.hostPlaceholder': '主机（如 helix）',
+      'ssh.rootPlaceholder': '远程目录（如 /home/todd/Projects）',
+      'ssh.depth': '深度',
+      'ssh.add': '添加 SSH 项目',
+      'ssh.remove': '移除',
+      'ssh.errorsTitle': '上次扫描失败的 SSH 主机：',
+      searchPlaceholder: '搜索仓库、主机或分支…',
       rings: ['24小时内', '1–7天', '7–30天', '30天+'],
+      sourcesCount: (r, s, err) => `${r} 个目录${s ? ` · ${s} 个 SSH 项目` : ''}${err ? ` · ${err} 台 SSH 失败` : ''}`,
       rootsCount: (n) => `${n} 个目录`,
       worktreesCount: (n) => `${n} 个 worktree`,
       stashesCount: (n) => `${n} 个 stash`,
@@ -132,8 +150,8 @@
       toastActionOk: (act) => `操作 ${act} 已完成`,
       toastActionErr: (msg) => `操作失败：${msg}`,
       toastRootsSaved: '扫描目录已保存并完成重扫',
-      emptyTitle: '没有匹配的本地仓库',
-      emptySub: '可以清空筛选条件，或在右上角配置你的项目根目录。',
+      emptyTitle: '没有匹配的仓库',
+      emptySub: '可以清空筛选条件，或在右上角配置扫描目录与 SSH 项目。',
       justNow: '刚刚',
       mAgo: (n) => `${n} 分钟前`,
       hAgo: (n) => `${n} 小时前`,
@@ -172,6 +190,7 @@
   }
 
   function applyI18n() {
+    document.documentElement.lang = state.lang;
     const dict = L();
     $('tTitle').textContent = dict.title;
     $('tSubtitle').textContent = dict.subtitle;
@@ -180,6 +199,9 @@
       const k = el.getAttribute('data-i18n');
       if (dict[k]) el.textContent = dict[k];
     });
+    document.querySelectorAll('.ssh-host').forEach((el) => { el.placeholder = dict['ssh.hostPlaceholder']; });
+    document.querySelectorAll('.ssh-root').forEach((el) => { el.placeholder = dict['ssh.rootPlaceholder']; });
+    document.querySelectorAll('.ssh-row .btn-icon').forEach((el) => { el.title = dict['ssh.remove']; });
     if (radar) radar.setRingLabels(dict.rings);
   }
 
@@ -229,7 +251,7 @@
       if (state.filter === 'worktrees' && (!r.worktrees || r.worktrees.length === 0)) return false;
       if (state.filter === 'clean' && r.health !== 'clean') return false;
       if (q) {
-        const hay = `${r.name} ${r.branch} ${r.root} ${r.last_commit_subject || ''}`.toLowerCase();
+        const hay = `${r.name} ${r.branch} ${r.root} ${r.host || ''} ${r.path || ''} ${r.last_commit_subject || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -261,7 +283,11 @@
     const dict = L();
 
     $('kTotal').textContent = String(s.total);
-    $('kRootsCount').textContent = dict.rootsCount((snap.roots || []).length);
+    $('kRootsCount').textContent = dict.sourcesCount(
+      (snap.roots || []).length,
+      (snap.ssh || []).length,
+      (snap.ssh_errors || []).length
+    );
     const hot = snap.repos.filter((r) => r.orbit_ring === 0).length;
     const warm = snap.repos.filter((r) => r.orbit_ring <= 1).length;
     $('kRingsSub').textContent = dict.activeRings(hot, warm);
@@ -303,13 +329,13 @@
     tbody.innerHTML = repos
       .map(
         (r) => `
-      <tr class="matrix-row ${r.path === state.selectedPath ? 'selected' : ''}" data-path="${esc(r.path)}">
+      <tr class="matrix-row ${(r.id || r.path) === state.selectedPath ? 'selected' : ''}" data-id="${esc(r.id || r.path)}">
         <td>
           <div class="repo-cell">
             <span class="health-dot ${esc(r.health)}"></span>
             <div>
               <div class="repo-name">${esc(r.name)}</div>
-              <div class="repo-root">${esc(r.root)}</div>
+              <div class="repo-root">${esc(r.root)}${r.host ? `<span class="ssh-tag" title="${esc(r.host)}">SSH · ${esc(r.host)}</span>` : ''}</div>
             </div>
           </div>
         </td>
@@ -322,9 +348,9 @@
         </td>
         <td>
           <div class="row-actions">
-            <button class="mini-btn" data-act="fetch" data-repo="${esc(r.path)}">${esc(dict.btnFetch)}</button>
-            <button class="mini-btn" data-act="open_vscode" data-repo="${esc(r.path)}">${esc(dict.btnCode)}</button>
-            <button class="mini-btn" data-act="open_terminal" data-repo="${esc(r.path)}">${esc(dict.btnTerm)}</button>
+            <button class="mini-btn" data-act="fetch" data-repo="${esc(r.id || r.path)}">${esc(dict.btnFetch)}</button>
+            <button class="mini-btn" data-act="open_vscode" data-repo="${esc(r.id || r.path)}">${esc(dict.btnCode)}</button>
+            ${r.host ? '' : `<button class="mini-btn" data-act="open_terminal" data-repo="${esc(r.id || r.path)}">${esc(dict.btnTerm)}</button>`}
           </div>
         </td>
       </tr>`
@@ -359,6 +385,7 @@
       return;
     }
     const wtTxt = repo.worktrees?.length ? ` · ${L().worktreesCount(repo.worktrees.length)}` : '';
+    const hostTxt = repo.host ? `@${repo.host}:` : '';
     tt.innerHTML = `
       <div class="tt-head">
         <span class="tt-name">${esc(repo.name)}</span>
@@ -367,7 +394,7 @@
       <div class="tt-badges">${renderBadges(repo)}</div>
       <div class="tt-subj">${esc(repo.last_commit_subject || '—')}</div>
       <div class="tt-foot">
-        <span>${esc(repo.root)}${esc(wtTxt)}</span>
+        <span>${esc(hostTxt)}${esc(repo.root)}${esc(wtTxt)}</span>
         <span>${esc(relTime(repo.last_commit_ts))}</span>
       </div>`;
     tt.classList.add('show');
@@ -399,7 +426,7 @@
       if (action === 'fetch' || action === 'pull' || action === 'fetch_all') {
         await loadSnapshot(true);
         if (state.selectedPath && $('drawer').classList.contains('open')) {
-          const cur = (state.snapshot?.repos || []).find((r) => r.path === state.selectedPath);
+          const cur = (state.snapshot?.repos || []).find((r) => (r.id || r.path) === state.selectedPath);
           if (cur) openDrawer(cur);
         }
       }
@@ -411,28 +438,32 @@
   }
 
   async function openDrawer(repo) {
-    state.selectedPath = repo.path;
-    if (radar) radar.setSelected(repo.path);
+    const repoRef = repo.id || repo.path;
+    state.selectedPath = repoRef;
+    if (radar) radar.setSelected(repoRef);
     const dict = L();
 
     $('dDot').className = `health-dot ${repo.health}`;
     $('dName').textContent = repo.name;
     $('dBranch').textContent = repo.branch;
-    $('dPath').textContent = repo.path;
+    $('dPath').textContent = repo.host ? `${repo.host}:${repo.path}` : repo.path;
 
     const remoteBtn = repo.remote_url
       ? `<a class="btn" href="${esc(repo.remote_url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">${esc(dict.btnRemote)}</a>`
       : '';
+    const localActions = repo.host
+      ? ''
+      : `<button class="btn" data-dact="open_terminal">${esc(dict.btnTerm)}</button>
+      <button class="btn" data-dact="open_finder">${esc(dict.btnFinder)}</button>`;
     $('dActions').innerHTML = `
       <button class="btn btn-primary" data-dact="fetch">${esc(dict.btnFetch)}</button>
       <button class="btn" data-dact="pull">${esc(dict.btnPull)}</button>
       <button class="btn" data-dact="open_vscode">${esc(dict.btnCode)}</button>
-      <button class="btn" data-dact="open_terminal">${esc(dict.btnTerm)}</button>
-      <button class="btn" data-dact="open_finder">${esc(dict.btnFinder)}</button>
+      ${localActions}
       ${remoteBtn}`;
 
     $('dActions').querySelectorAll('[data-dact]').forEach((btn) => {
-      btn.addEventListener('click', () => runAction(btn.getAttribute('data-dact'), repo.path));
+      btn.addEventListener('click', () => runAction(btn.getAttribute('data-dact'), repoRef));
     });
 
     $('drawerBody').innerHTML = `<div style="color:var(--text-muted);font-size:12px">${esc(dict.loading)}</div>`;
@@ -441,7 +472,7 @@
     $('drawer').setAttribute('aria-hidden', 'false');
 
     try {
-      const resp = await fetch(`/api/repo-orbit/inspect?repo=${encodeURIComponent(repo.path)}`);
+      const resp = await fetch(`/api/repo-orbit/inspect?repo=${encodeURIComponent(repoRef)}`);
       const detail = await resp.json();
       if (!resp.ok || !detail.ok) {
         $('drawerBody').innerHTML = `<div style="color:var(--conflict)">${esc(detail.error || 'Inspect failed')}</div>`;
@@ -462,9 +493,9 @@
                       <div class="wt-branch">${esc(wt.branch)}</div>
                     </div>
                     <div class="row-actions" style="opacity:1">
-                      <button class="mini-btn" data-wtact="open_vscode" data-wtpath="${esc(wt.path)}">${esc(dict.btnCode)}</button>
-                      <button class="mini-btn" data-wtact="open_terminal" data-wtpath="${esc(wt.path)}">${esc(dict.btnTerm)}</button>
-                      <button class="mini-btn" data-wtact="open_finder" data-wtpath="${esc(wt.path)}">${esc(dict.btnFinder)}</button>
+                      <button class="mini-btn" data-wtact="open_vscode" data-wtpath="${esc(wt.id || wt.path)}">${esc(dict.btnCode)}</button>
+                      ${repo.host ? '' : `<button class="mini-btn" data-wtact="open_terminal" data-wtpath="${esc(wt.id || wt.path)}">${esc(dict.btnTerm)}</button>
+                      <button class="mini-btn" data-wtact="open_finder" data-wtpath="${esc(wt.id || wt.path)}">${esc(dict.btnFinder)}</button>`}
                     </div>
                   </div>`
                   )
@@ -525,13 +556,76 @@
     $('drawer').setAttribute('aria-hidden', 'true');
   }
 
+  function addSshRow(entry) {
+    const wrap = $('sshRows');
+    const row = document.createElement('div');
+    row.className = 'ssh-row';
+
+    const host = document.createElement('input');
+    host.className = 'input ssh-host';
+    host.type = 'text';
+    host.placeholder = L()['ssh.hostPlaceholder'];
+    host.value = entry && entry.host ? entry.host : '';
+
+    const root = document.createElement('input');
+    root.className = 'input ssh-root';
+    root.type = 'text';
+    root.placeholder = L()['ssh.rootPlaceholder'];
+    root.value = entry && entry.root ? entry.root : '';
+
+    const depth = document.createElement('select');
+    depth.className = 'btn ssh-depth';
+    depth.style.padding = '0 6px';
+    [1, 2, 3, 4, 5].forEach((n) => {
+      const opt = document.createElement('option');
+      opt.value = String(n);
+      opt.textContent = String(n);
+      depth.append(opt);
+    });
+    depth.value = String((entry && entry.max_depth) || 3);
+
+    const del = document.createElement('button');
+    del.className = 'btn btn-icon';
+    del.textContent = '✕';
+    del.title = L()['ssh.remove'];
+    del.addEventListener('click', () => row.remove());
+
+    row.append(host, root, depth, del);
+    wrap.append(row);
+  }
+
+  function renderSshRows(entries) {
+    const wrap = $('sshRows');
+    wrap.innerHTML = '';
+    (entries || []).forEach((entry) => addSshRow(entry));
+  }
+
+  function renderSshErrors() {
+    const box = $('sshErrors');
+    box.innerHTML = '';
+    const errors = state.snapshot?.ssh_errors || [];
+    if (!errors.length) return;
+    const title = document.createElement('div');
+    title.textContent = L()['ssh.errorsTitle'];
+    box.append(title);
+    errors.forEach((e) => {
+      const line = document.createElement('div');
+      line.textContent = `${e.host}: ${e.error || ''}`;
+      box.append(line);
+    });
+  }
+
   async function openRootsModal() {
     try {
       const resp = await fetch('/api/repo-orbit/roots');
       const data = await resp.json();
       $('rootsInput').value = (data.roots || []).join('\n');
       $('depthSelect').value = String(data.max_depth || 3);
-    } catch (_) {}
+      renderSshRows(data.ssh || []);
+    } catch (_) {
+      renderSshRows([]);
+    }
+    renderSshErrors();
     $('rootsModal').classList.add('open');
   }
 
@@ -545,16 +639,26 @@
       .map((s) => s.trim())
       .filter(Boolean);
     const max_depth = Number($('depthSelect').value || 3);
+    const ssh = [];
+    $('sshRows').querySelectorAll('.ssh-row').forEach((row) => {
+      const host = row.querySelector('.ssh-host').value.trim();
+      const root = row.querySelector('.ssh-root').value.trim();
+      const depth = Number(row.querySelector('.ssh-depth').value || 3);
+      if (host || root) ssh.push({ host, root, max_depth: depth });
+    });
     const resp = await fetch('/api/repo-orbit/roots', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ roots, max_depth }),
+      body: JSON.stringify({ roots, max_depth, ssh }),
     });
-    if (resp.ok) {
-      closeRootsModal();
-      showToast(L().toastRootsSaved);
-      await loadSnapshot(true);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.ok) {
+      showToast(L().toastActionErr(data.error || resp.status));
+      return;
     }
+    closeRootsModal();
+    showToast(L().toastRootsSaved);
+    await loadSnapshot(true);
   }
 
   async function syncHostSettings() {
@@ -562,12 +666,11 @@
       const resp = await fetch('/api/settings');
       if (!resp.ok) return;
       const s = await resp.json();
-      const lang = String(s.language || s.locale || '').toLowerCase();
+      // /api/settings answers { ok, settings: { ui_language, … } } — the language lives one level down.
+      const settings = (s && (s.settings || s)) || {};
+      const lang = String(settings.ui_language || '').toLowerCase();
       if (lang.startsWith('zh')) state.lang = 'zh-CN';
       else if (lang.startsWith('en')) state.lang = 'en';
-      if (s.theme || s.ui_theme) {
-        applyTheme(String(s.theme || s.ui_theme).toLowerCase());
-      }
       applyI18n();
     } catch (_) {}
   }
@@ -629,6 +732,7 @@
     $('btnCloseRoots').addEventListener('click', closeRootsModal);
     $('btnCancelRoots').addEventListener('click', closeRootsModal);
     $('btnSaveRoots').addEventListener('click', saveRoots);
+    $('btnAddSsh').addEventListener('click', () => addSshRow(null));
 
     $('btnCloseDrawer').addEventListener('click', closeDrawer);
     $('drawerBackdrop').addEventListener('click', closeDrawer);
@@ -648,8 +752,8 @@
       }
       const row = e.target.closest('.matrix-row');
       if (!row) return;
-      const path = row.getAttribute('data-path');
-      const repo = (state.snapshot?.repos || []).find((r) => r.path === path);
+      const id = row.getAttribute('data-id');
+      const repo = (state.snapshot?.repos || []).find((r) => (r.id || r.path) === id);
       if (repo) openDrawer(repo);
     });
 

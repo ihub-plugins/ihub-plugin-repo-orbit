@@ -1,8 +1,9 @@
 """Repo Orbit adapter (standalone third-party ihub plugin).
 
-Local Git workspace radar:
-- Discovers local Git repositories across configured roots, folding satellite worktrees
-  under their parent repository so workspaces stay clean and legible.
+Local & SSH Git workspace radar:
+- Discovers Git repositories across configured local roots and SSH hosts (via the
+  local ssh command, reusing ~/.ssh/config aliases, keys and agent), folding satellite
+  worktrees under their parent repository so workspaces stay clean and legible.
 - Visualizes repository recency, commit velocity, and working-tree health in an
   interactive concentric Orbital Radar + Linear-style Matrix table.
 - Provides a live slide-over Inspector (git status, diff --stat, recent commits,
@@ -244,15 +245,19 @@ def _fetch_tiles(specs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             behind=s["behind_commits"],
         )
 
+    def _display_name(r: dict[str, Any]) -> str:
+        prefix = f"{r['host']}:" if r.get("host") else ""
+        return f"{prefix}{r['name']}"
+
     hero_items = [
         {
-            "name": clip(r["name"], 22),
+            "name": clip(_display_name(r), 24),
             "health": r["health"],
             "meta": _repo_meta_tag(r),
         }
         for r in repos[:3]
     ]
-    detail = [{"text": f"{clip(r['name'], 22)} · {_repo_meta_tag(r)}"} for r in repos[:4]]
+    detail = [{"text": f"{clip(_display_name(r), 24)} · {_repo_meta_tag(r)}"} for r in repos[:4]]
 
     status_level = "err" if s["conflicts"] > 0 else ("warn" if s["dirty"] > 0 else "ok")
     payload = ok(
@@ -316,10 +321,19 @@ def _route_action(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     action = str(payload.get("action") or "").strip()
     repo = str(payload.get("repo") or "").strip()
     res = _SCANNER.run_action(action, repo)
-    if not res.get("ok") and res.get("error") == "repo_not_found":
-        raise ToolError(t("error.repo_not_found"))
-    if not res.get("ok") and res.get("error") == "invalid_action":
-        raise ToolError(t("error.invalid_action"))
+    code = res.get("error")
+    if not res.get("ok") and code:
+        error_keys = {
+            "repo_not_found": "error.repo_not_found",
+            "invalid_action": "error.invalid_action",
+            "remote_unsupported": "error.remote_unsupported",
+            "code_not_found": "error.code_not_found",
+        }
+        key = error_keys.get(str(code))
+        if key:
+            if code in ("repo_not_found", "invalid_action"):
+                raise ToolError(t(key))
+            return {"ok": False, "error": t(key), "code": code}
     return res
 
 
@@ -329,6 +343,7 @@ def _route_roots_get() -> dict[str, Any]:
         "ok": True,
         "roots": cfg["roots"],
         "max_depth": cfg["max_depth"],
+        "ssh": cfg.get("ssh") or [],
         "config_path": str(_SCAN_MOD.config_path()),
     }
 
@@ -339,10 +354,27 @@ def _route_roots_save(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     roots = payload.get("roots") or []
     if not isinstance(roots, list):
         raise ToolError(t("error.invalid_action"))
-    depth = int(payload.get("max_depth") or 3)
-    saved = _SCAN_MOD.save_config([str(r) for r in roots], max_depth=depth)
+    try:
+        depth = int(payload.get("max_depth") or 3)
+    except (TypeError, ValueError):
+        depth = 3
+    if "ssh" in payload:
+        ssh_entries = payload.get("ssh")
+        if not isinstance(ssh_entries, list):
+            raise ToolError(t("error.invalid_ssh"))
+    else:
+        ssh_entries = _SCAN_MOD.load_config().get("ssh") or []
+    try:
+        saved = _SCAN_MOD.save_config([str(r) for r in roots], max_depth=depth, ssh=ssh_entries)
+    except ValueError:
+        raise ToolError(t("error.invalid_ssh"))
     _SCANNER.invalidate()
-    return {"ok": True, "roots": saved["roots"], "max_depth": saved["max_depth"]}
+    return {
+        "ok": True,
+        "roots": saved["roots"],
+        "max_depth": saved["max_depth"],
+        "ssh": saved.get("ssh") or [],
+    }
 
 
 def _route_asset(name: str):
@@ -366,8 +398,11 @@ def mcp_status(refresh: int = 0) -> dict[str, Any]:
         "roots": snap["roots"],
         "repos": [
             {
+                "id": r["id"],
                 "name": r["name"],
                 "path": r["path"],
+                "host": r.get("host") or "",
+                "remote": bool(r.get("remote")),
                 "branch": r["branch"],
                 "health": r["health"],
                 "dirty_total": r["dirty_total"],
@@ -386,8 +421,11 @@ def mcp_dirty() -> dict[str, Any]:
     snap = _SCANNER.snapshot()
     flagged = [
         {
+            "id": r["id"],
             "name": r["name"],
             "path": r["path"],
+            "host": r.get("host") or "",
+            "remote": bool(r.get("remote")),
             "branch": r["branch"],
             "health": r["health"],
             "staged": r["staged"],
@@ -424,8 +462,9 @@ def _cli_status() -> int:
     )
     for r in snap["repos"][:25]:
         wt = f"  wt={len(r['worktrees'])}" if r["worktrees"] else ""
+        shown = f"{r['host']}:{r['name']}" if r.get("host") else r["name"]
         print(
-            f"  [{r['health'][:4].upper():4s}] {clip(r['name'], 24):24s}  "
+            f"  [{r['health'][:4].upper():4s}] {clip(shown, 30):30s}  "
             f"{clip(r['branch'], 16):16s}  dirty={r['dirty_total']:<3d} "
             f"↑{r['ahead']} ↓{r['behind']}  14d={r['commits_14d']}{wt}"
         )
@@ -438,8 +477,9 @@ def _cli_dirty() -> int:
         print(t("tile.orbit.clean"))
         return 0
     for r in res["repos"]:
+        shown = f"{r['host']}:{r['name']}" if r.get("host") else r["name"]
         print(
-            f"  [{r['health'].upper():8s}] {clip(r['name'], 24):24s}  {clip(r['branch'], 16):16s}  "
+            f"  [{r['health'].upper():8s}] {clip(shown, 30):30s}  {clip(r['branch'], 16):16s}  "
             f"+{r['staged']} ~{r['modified']} ?{r['untracked']}  ↑{r['ahead']} ↓{r['behind']}"
         )
     return 0

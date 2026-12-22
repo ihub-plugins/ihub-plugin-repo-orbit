@@ -133,7 +133,7 @@
 
       <div class="empty-state hidden" id="emptyState">
         <div id="emptyTitle" style="font-size:14px;font-weight:600;color:var(--text)">No repositories found</div>
-        <div id="emptySub" style="font-size:12px">Configure scan roots to map your local Git workspaces.</div>
+        <div id="emptySub" style="font-size:12px">Configure scan roots or SSH projects to map your Git workspaces.</div>
         <button class="btn btn-primary" id="btnEmptyRoots" data-i18n="action.manageRoots">Configure Scan Roots</button>
       </div>
     </main>
@@ -177,6 +177,15 @@
           <option value="4">4</option>
           <option value="5">5</option>
         </select>
+      </div>
+      <div class="modal-sec">
+        <div class="modal-sec-title" data-i18n="ssh.title">SSH Projects</div>
+        <div class="modal-hint" data-i18n="ssh.desc"></div>
+        <div class="ssh-rows" id="sshRows"></div>
+        <div class="ssh-errors" id="sshErrors"></div>
+        <div>
+          <button class="btn" id="btnAddSsh" data-i18n="ssh.add">Add SSH project</button>
+        </div>
       </div>
       <div class="modal-foot">
         <button class="btn" id="btnCancelRoots" data-i18n="action.cancel">Cancel</button>

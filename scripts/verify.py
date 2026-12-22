@@ -191,10 +191,144 @@ def _check_scanner_e2e() -> None:
     print("[OK] End-to-end Git scanner, worktree folding, inspector & security checks")
 
 
+def _check_ssh_support() -> None:
+    scan_mod = _load_module("repo_orbit_scan_ssh_verify", ROOT / "repo_orbit_scan.py")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = pathlib.Path(tmp)
+        local_ws = tmp_path / "local"
+        remote_ws = tmp_path / "remote"
+        cfg_dir = tmp_path / "cfg"
+        bin_dir = tmp_path / "bin"
+        for d in (local_ws, remote_ws, cfg_dir, bin_dir):
+            d.mkdir()
+
+        # Fake local ssh client: strip ssh options/host and run the remote command locally.
+        shim = bin_dir / "ssh"
+        shim.write_text(
+            "#!/bin/sh\n"
+            "while [ $# -gt 0 ]; do\n"
+            "  case \"$1\" in\n"
+            "    -o) shift 2 ;;\n"
+            "    -*) shift ;;\n"
+            "    *) break ;;\n"
+            "  esac\n"
+            "done\n"
+            "host=$1; shift\n"
+            "if [ \"$host\" = \"offline\" ]; then\n"
+            "  echo 'ssh: connect to host offline: Connection refused' >&2\n"
+            "  exit 255\n"
+            "fi\n"
+            "exec sh -c \"$*\"\n",
+            encoding="utf-8",
+        )
+        shim.chmod(0o755)
+
+        # Local repo
+        local_repo = local_ws / "local-repo"
+        local_repo.mkdir()
+        _git(local_repo, "init", "-b", "main")
+        (local_repo / "a.txt").write_text("local\n", encoding="utf-8")
+        _git(local_repo, "add", "a.txt")
+        _git(local_repo, "commit", "-m", "feat: local")
+
+        # Remote repo with a satellite worktree and dirty files
+        remote_repo = remote_ws / "gamma-remote"
+        remote_repo.mkdir()
+        _git(remote_repo, "init", "-b", "main")
+        (remote_repo / "remote.txt").write_text("remote\n", encoding="utf-8")
+        _git(remote_repo, "add", "remote.txt")
+        _git(remote_repo, "commit", "-m", "feat: remote initial")
+        wt_dir = remote_ws / "gamma-wt"
+        _git(remote_repo, "worktree", "add", str(wt_dir), "-b", "feat/remote")
+        (wt_dir / "wip.txt").write_text("wt dirty\n", encoding="utf-8")
+        (remote_repo / "remote.txt").write_text("remote changed\n", encoding="utf-8")
+
+        old_env = {k: os.environ.get(k) for k in ("IHUB_CONFIG_DIR", "PATH", "REPO_ORBIT_ROOTS", "REPO_ORBIT_SSH")}
+        try:
+            os.environ["IHUB_CONFIG_DIR"] = str(cfg_dir)
+            os.environ["PATH"] = str(bin_dir) + os.pathsep + (old_env["PATH"] or "")
+            os.environ.pop("REPO_ORBIT_ROOTS", None)
+            os.environ.pop("REPO_ORBIT_SSH", None)
+
+            saved = scan_mod.save_config(
+                [str(local_ws)],
+                max_depth=3,
+                ssh=[
+                    {"host": "fakehost", "root": str(remote_ws), "max_depth": 3},
+                    {"host": "offline", "root": "/srv/repos", "max_depth": 2},
+                ],
+            )
+            assert len(saved["ssh"]) == 2 and saved["ssh"][0]["host"] == "fakehost"
+            loaded = scan_mod.load_config()
+            assert loaded["ssh"][0]["root"] == str(remote_ws)
+            assert loaded["ssh"][1]["max_depth"] == 2
+
+            for bad in (
+                [{"host": "bad host", "root": "/tmp"}],
+                [{"host": "fakehost", "root": "relative/path"}],
+                [{"host": "-oProxyCommand=x", "root": "/tmp"}],
+            ):
+                try:
+                    scan_mod.save_config([str(local_ws)], ssh=bad)
+                    raise AssertionError(f"Invalid ssh entry accepted: {bad}")
+                except ValueError:
+                    pass
+
+            scanner = scan_mod.RepoOrbitScanner(ttl_sec=60.0)
+            snap = scanner.snapshot(force=True)
+            assert snap["ok"] is True
+            assert len(snap["ssh"]) == 2
+            assert any(e["host"] == "offline" for e in snap["ssh_errors"])
+            assert not any(e["host"] == "fakehost" for e in snap["ssh_errors"])
+
+            by_name = {r["name"]: r for r in snap["repos"]}
+            assert "local-repo" in by_name and "gamma-remote" in by_name
+            assert snap["summary"]["total"] == 2, f"Expected 2 repos, got {snap['summary']['total']}"
+            local_r = by_name["local-repo"]
+            remote_r = by_name["gamma-remote"]
+            assert local_r["host"] == "" and local_r["remote"] is False
+            assert local_r["id"] == local_r["path"]
+            assert remote_r["host"] == "fakehost" and remote_r["remote"] is True
+            assert remote_r["id"] == f"ssh://fakehost{remote_repo}"
+            assert remote_r["root"] == remote_ws.name
+            assert remote_r["health"] == "dirty"
+            assert remote_r["modified"] == 1
+            assert len(remote_r["worktrees"]) == 1
+            wt = remote_r["worktrees"][0]
+            assert wt["branch"] == "feat/remote" and wt["dirty"] == 1
+            assert wt["path"].endswith("gamma-wt")
+            assert wt["id"] == f"ssh://fakehost{wt['path']}"
+            assert snap["summary"]["worktrees"] == 1
+
+            detail = scanner.inspect_repo(remote_r["id"])
+            assert detail and detail["ok"] is True and detail["host"] == "fakehost"
+            assert "remote.txt" in detail["status_short"]
+            assert len(detail["commits"]) >= 1 and "main" in detail["branches"]
+
+            assert scanner.inspect_repo("ssh://fakehost/not-discovered") is None
+            assert scanner.run_action("fetch", remote_r["id"])["ok"] is True
+            assert scanner.run_action("open_finder", remote_r["id"])["error"] == "remote_unsupported"
+            assert scanner.run_action("open_terminal", remote_r["id"])["error"] == "remote_unsupported"
+            assert scanner.run_action("open_finder", wt["id"])["error"] == "remote_unsupported"
+
+            fetch_all = scanner.run_action("fetch_all")
+            assert fetch_all["ok"] is True and fetch_all["fetched"] == 2 and fetch_all["failed"] == 0
+        finally:
+            for k, v in old_env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+    print("[OK] SSH project config, discovery, worktree folding, inspector & actions")
+
+
 def main() -> int:
     _check_manifest_and_locales()
     _check_offline_panel()
     _check_scanner_e2e()
+    _check_ssh_support()
     print("ALL CHECKS PASSED")
     return 0
 

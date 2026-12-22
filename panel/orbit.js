@@ -201,7 +201,7 @@
         const rect = this.canvas.getBoundingClientRect();
         const hit = this._hitTest(e.clientX - rect.left, e.clientY - rect.top);
         if (hit) {
-          this.selectedPath = hit.repo.path;
+          this.selectedPath = hit.repo.id || hit.repo.path;
           this.onSelect(hit.repo);
         }
       });
@@ -297,7 +297,7 @@
         const repo = n.repo;
         const color = pal[repo.health] || pal.clean;
         const isHovered = this.hoveredNode === n;
-        const isSelected = this.selectedPath && repo.path === this.selectedPath;
+        const isSelected = this.selectedPath && (repo.id || repo.path) === this.selectedPath;
 
         // Pulsing halo for dirty/conflict or hovered/selected
         if (repo.health === 'conflict' || repo.health === 'dirty' || isHovered || isSelected) {

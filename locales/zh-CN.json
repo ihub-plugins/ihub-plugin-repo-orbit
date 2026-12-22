@@ -1,15 +1,15 @@
 {
   "name": "仓库星轨",
-  "description": "本机 Git 工作区观测台——星轨健康雷达、Worktree 卫星、提交脉冲与安全快捷同步",
+  "description": "本机与 SSH 远程 Git 工作区观测台——星轨健康雷达、Worktree 卫星、提交脉冲与安全快捷同步",
   "param.refresh": "传入 1 跳过缓存立即重新扫描所有仓库",
-  "param.repo": "已发现的本机 Git 仓库绝对路径",
-  "mcp.status": "获取本机所有 Git 仓库、Worktree、未提交改动与同步状态总览",
-  "mcp.dirty": "列出所有存在未提交改动、冲突或未推送/落后提交的本地仓库",
-  "cli.help": "本机 Git 仓库观测台与批量同步工具",
-  "cli.status": "查看所有本地 Git 仓库状态总览",
+  "param.repo": "已发现仓库的标识：本机绝对路径，或 SSH 仓库的 ssh://host/path",
+  "mcp.status": "获取所有已发现 Git 仓库（本机与 SSH）的 Worktree、未提交改动与同步状态总览",
+  "mcp.dirty": "列出所有存在未提交改动、冲突或未推送/落后提交的仓库",
+  "cli.help": "Git 仓库观测台与批量同步工具",
+  "cli.status": "查看所有已发现 Git 仓库的状态总览",
   "cli.dirty": "列出存在未提交改动或待同步的仓库",
   "cli.fetch": "对所有已发现仓库批量执行 git fetch --all --prune",
-  "status.empty": "未发现本地 Git 仓库",
+  "status.empty": "未发现 Git 仓库",
   "status.clean": "{total} 个仓库 · 全部干净已同步",
   "status.summary": "{total} 仓库 · {dirty} 有改动 · ↑{ahead} ↓{behind}",
   "tile.orbit.title": "仓库星轨",
@@ -23,5 +23,8 @@
   "tile.orbit.empty": "在仓库星轨中添加项目根目录即可开始",
   "error.repo_not_found": "仓库不在已配置的扫描目录中",
   "error.invalid_action": "不支持的操作类型",
-  "error.invalid_asset": "资源文件不存在"
+  "error.invalid_asset": "资源文件不存在",
+  "error.invalid_ssh": "SSH 项目配置无效（请检查主机别名与绝对路径）",
+  "error.remote_unsupported": "远程 SSH 仓库不支持该操作",
+  "error.code_not_found": "未找到 VS Code 命令行（code），无法打开远程项目"
 }

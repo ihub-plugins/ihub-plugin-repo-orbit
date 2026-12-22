@@ -1,15 +1,15 @@
 {
   "name": "Repo Orbit",
-  "description": "Local Git workspace radar — orbital repo health map, worktrees, commit pulse & safe one-click Git actions",
+  "description": "Local & SSH Git workspace radar — orbital repo health map, worktrees, commit pulse & safe one-click Git actions",
   "param.refresh": "Pass 1 to bypass cache and rescan repositories immediately",
-  "param.repo": "Absolute path of a discovered local Git repository",
-  "mcp.status": "Get an overview of all local Git repositories, worktrees, dirty counts, and sync status",
-  "mcp.dirty": "List local Git repositories that have uncommitted changes, conflicts, or unpushed/behind commits",
-  "cli.help": "Local Git workspace observatory and batch sync helper",
-  "cli.status": "Show summary of all discovered local Git repositories",
+  "param.repo": "Repository id: absolute local path or ssh://host/path for a discovered SSH repository",
+  "mcp.status": "Get an overview of all discovered Git repositories (local & SSH), worktrees, dirty counts, and sync status",
+  "mcp.dirty": "List Git repositories that have uncommitted changes, conflicts, or unpushed/behind commits",
+  "cli.help": "Git workspace observatory and batch sync helper",
+  "cli.status": "Show summary of all discovered Git repositories",
   "cli.dirty": "List repositories with uncommitted changes or pending sync",
   "cli.fetch": "Run git fetch --all --prune across all discovered repositories",
-  "status.empty": "No local Git repositories found",
+  "status.empty": "No Git repositories found",
   "status.clean": "{total} repos · all clean & synced",
   "status.summary": "{total} repos · {dirty} dirty · ↑{ahead} ↓{behind}",
   "tile.orbit.title": "Repo Orbit",
@@ -23,5 +23,8 @@
   "tile.orbit.empty": "Add a project root in Repo Orbit to begin",
   "error.repo_not_found": "Repository is not in discovered scan roots",
   "error.invalid_action": "Unsupported action",
-  "error.invalid_asset": "Asset not found"
+  "error.invalid_asset": "Asset not found",
+  "error.invalid_ssh": "Invalid SSH project entry (host or absolute root path)",
+  "error.remote_unsupported": "This action is not available for SSH repositories",
+  "error.code_not_found": "VS Code CLI (code) not found for opening remote projects"
 }
