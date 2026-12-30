@@ -42,20 +42,9 @@ func configDirRO() string {
 	return filepath.Join(h, ".ihub")
 }
 
-func configPathRO() string { return filepath.Join(configDirRO(), "repo-orbit.json") }
+func configPathRO() string { return pluginDataPath("repo-orbit.json") }
 
 func hostThemeRO() string {
-	if b, err := os.ReadFile(filepath.Join(configDirRO(), "wall.yaml")); err == nil {
-		for _, line := range strings.Split(string(b), "\n") {
-			t := strings.TrimSpace(strings.SplitN(line, "#", 2)[0])
-			if strings.HasPrefix(t, "theme:") {
-				v := strings.ToLower(strings.Trim(strings.TrimSpace(t[6:]), "'\""))
-				if v == "light" || v == "dark" {
-					return v
-				}
-			}
-		}
-	}
 	if b, err := os.ReadFile(filepath.Join(configDirRO(), "ihub.yaml")); err == nil {
 		for _, line := range strings.Split(string(b), "\n") {
 			t := strings.TrimSpace(strings.SplitN(line, "#", 2)[0])
@@ -344,4 +333,21 @@ func saveConfigRO(roots []string, maxDepth int, sshRaw any, hasSSH bool) (roConf
 	}
 	err = kit.WriteFileAtomic(configPathRO(), raw, 0o644)
 	return cfg, err
+}
+
+func pluginDataPath(fileName string) string {
+	dir := strings.TrimSpace(os.Getenv("IHUB_DATA_DIR"))
+	if dir == "" {
+		dir = filepath.Join(kit.ConfigRoot(), "data", "repo-orbit")
+	}
+	target := filepath.Join(dir, fileName)
+	if _, err := os.Stat(target); os.IsNotExist(err) {
+		legacy := filepath.Join(kit.ConfigRoot(), fileName)
+		if fi, lerr := os.Stat(legacy); lerr == nil && !fi.IsDir() {
+			if os.MkdirAll(filepath.Dir(target), 0o755) == nil {
+				_ = os.Rename(legacy, target)
+			}
+		}
+	}
+	return target
 }

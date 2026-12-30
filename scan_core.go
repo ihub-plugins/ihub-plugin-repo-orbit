@@ -28,7 +28,9 @@ type repoScanner struct {
 	targets map[string]map[string]string
 }
 
-func newRepoScanner() *repoScanner { return &repoScanner{ttl: 20 * time.Second, targets: map[string]map[string]string{}} }
+func newRepoScanner() *repoScanner {
+	return &repoScanner{ttl: 20 * time.Second, targets: map[string]map[string]string{}}
+}
 
 var globalROScanner = newRepoScanner()
 

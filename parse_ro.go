@@ -1,9 +1,9 @@
 package main
 
 import (
+	"os"
 	"path"
 	"path/filepath"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -34,11 +34,11 @@ func normalizeRemoteURL(raw string) string {
 }
 
 type porcelainResult struct {
-	Branch, OID, Upstream                string
-	Ahead, Behind                        int
+	Branch, OID, Upstream                  string
+	Ahead, Behind                          int
 	Staged, Modified, Untracked, Conflicts int
-	DirtyTotal                           int
-	Files                                []map[string]any
+	DirtyTotal                             int
+	Files                                  []map[string]any
 }
 
 func parsePorcelainV2(out string) porcelainResult {
