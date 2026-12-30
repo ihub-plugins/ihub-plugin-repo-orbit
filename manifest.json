@@ -1,0 +1,33 @@
+{
+  "id": "repo-orbit",
+  "version": "1.0.0",
+  "name": {
+    "en": "Repo Orbit",
+    "zh-CN": "仓库星轨"
+  },
+  "description": {
+    "en": "Local & SSH Git workspace radar — orbital repo health map, worktrees, commit pulse & safe one-click Git actions",
+    "zh-CN": "本机与 SSH 远程 Git 工作区观测台——星轨健康雷达、Worktree 卫星、提交脉冲与安全快捷同步"
+  },
+  "icon": "globe",
+  "command": [
+    "./repo-orbit"
+  ],
+  "transport": "auto",
+  "panel": "panel",
+  "cache_ttl_seconds": 60,
+  "idle_timeout_seconds": 120,
+  "api_prefixes": [
+    "/api/repo-orbit"
+  ],
+  "tiles": [
+    {
+      "id": "cells",
+      "title": {
+        "en": "Repo Orbit",
+        "zh-CN": "仓库星轨"
+      },
+      "path": "/tile/cells"
+    }
+  ]
+}
