@@ -9,7 +9,8 @@
     "en": "Local & SSH Git workspace radar — orbital repo health map, worktrees, commit pulse & safe one-click Git actions",
     "zh-CN": "本机与 SSH 远程 Git 工作区观测台——星轨健康雷达、Worktree 卫星、提交脉冲与安全快捷同步"
   },
-  "icon": "globe",
+  "icon": "gitBranch",
+  "app_icon": "icon.svg",
   "command": [
     "./repo-orbit"
   ],
